@@ -1,3 +1,4 @@
+from pathlib import Path
 import streamlit as st
 import geopandas as gpd
 import osmnx as ox
@@ -6,7 +7,7 @@ import numpy as np
 
 
 # 1. Page Configuration
-st.set_page_config(layout="wide", page_title="EV Charging Suitability")
+st.set_page_config(page_icon=str(Path(__file__).with_name("favicon.png")), layout="wide", page_title="EV Charging Suitability")
 
 st.markdown(
     """
