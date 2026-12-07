@@ -1,15 +1,12 @@
 import streamlit as st
 import geopandas as gpd
 import osmnx as ox
-import leafmap.foliumap as leafmap
 from shapely.geometry import box
 import numpy as np
-import folium
-from streamlit_folium import st_folium
 
 
 # 1. Page Configuration
-st.set_page_config(layout="wide", page_title="EV Infrastructure Optimization")
+st.set_page_config(layout="wide", page_title="EV Charging Suitability")
 
 st.markdown(
     """
@@ -526,7 +523,7 @@ st.markdown(
 # 2. Sidebar UI Configuration for Weights
 st.sidebar.markdown(
     """
-    <div class="sidebar-title"><span>EQ</span><span>Optimization Weights</span></div>
+    <div class="sidebar-title"><span>EQ</span><span>Suitability weights</span></div>
     <div class="sidebar-copy">
         Adjust priorities for the EV location intelligence model.
     </div>
@@ -543,7 +540,7 @@ st.sidebar.markdown(
             Commercial POIs Proximity
             <span class="weight-value">{commercial_display:.2f}</span>
         </div>
-        <div class="weight-subtitle">Demand weight from retail, supermarket, and marketplace POIs</div>
+        <div class="weight-subtitle">Retail proximity weight (a proxy for demand)</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -607,9 +604,7 @@ def get_ev_spatial_data():
     # Fetch Existing EV Charging Stations
     charging_tags = {"amenity": "charging_station"}
     existing_chargers = ox.features_from_place(place_name, tags=charging_tags)
-    existing_chargers = existing_chargers[
-        existing_chargers.geometry.type == "Point"
-    ][["geometry"]]
+    existing_chargers = existing_chargers.loc[existing_chargers.geometry.notna() & ~existing_chargers.geometry.is_empty, ["geometry"]]
 
     # Fetch Commercial Attractors (Malls and Supermarkets)
     attractor_tags = {
@@ -618,12 +613,17 @@ def get_ev_spatial_data():
         "building": "retail",
     }
     attractors = ox.features_from_place(place_name, tags=attractor_tags)
-    attractors = attractors[attractors.geometry.type == "Point"][["geometry"]]
+    attractors = attractors.loc[attractors.geometry.notna() & ~attractors.geometry.is_empty, ["geometry"]]
 
     # Project to local metric system (EPSG:32632 for Milan)
     chargers_projected = existing_chargers.to_crs(epsg=32632)
     attractors_projected = attractors.to_crs(epsg=32632)
 
+    if chargers_projected.empty or attractors_projected.empty:
+        raise ValueError("The OSM query returned no usable charging sites or retail features.")
+    # Keep polygon features rather than silently dropping supermarkets and retail buildings.
+    chargers_projected.geometry = chargers_projected.geometry.representative_point()
+    attractors_projected.geometry = attractors_projected.geometry.representative_point()
     return chargers_projected, attractors_projected
 
 
@@ -637,8 +637,8 @@ with st.spinner("Querying OpenStreetMap API for Milan mobility nodes..."):
 
 # 4. Generate Spatial Analytical Grid (Fishnet)
 @st.cache_data
-def create_analysis_grid(_attractors):
-    minx, miny, maxx, maxy = _attractors.total_bounds
+def create_analysis_grid(bounds):
+    minx, miny, maxx, maxy = bounds
     grid_size = 500  # 500-meter blocks
 
     x_coords = np.arange(minx, maxx, grid_size)
@@ -654,7 +654,7 @@ def create_analysis_grid(_attractors):
     return grid_gdf
 
 
-grid = create_analysis_grid(attractors)
+grid = create_analysis_grid(tuple(float(value) for value in attractors.total_bounds))
 
 
 # 5. Spatial Suitability Computation Engine
@@ -680,7 +680,7 @@ st.markdown(
         <div class="brand">
             <div class="title-wrap">
                 <h1>Milan</h1>
-                <p>EV Infrastructure Optimization Dashboard</p>
+                <p>EV Charging Suitability Dashboard</p>
             </div>
         </div>
         <div class="metric-strip">
@@ -825,3 +825,7 @@ r = pdk.Deck(
 )
 
 st.pydeck_chart(r, height=520)
+
+
+st.caption("Exploratory suitability model: straight-line distances in EPSG:32632, not road-network travel times. The grid covers the retail-feature bounding box and is not clipped to the municipal boundary. OSM features do not establish charger power, operating status or actual demand.")
+st.download_button("Download the current grid (GeoJSON)", grid_wgs84.drop(columns=["coordinates", "fill_color"], errors="ignore").to_json(), file_name="evspot_suitability.geojson", mime="application/geo+json")

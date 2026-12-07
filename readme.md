@@ -1,78 +1,30 @@
-# ⚡ EVspot — EV Charging Site Selection Dashboard: Milan
+# EVspot Milan
 
-An interactive **Location Intelligence & Spatial Suitability App** for optimizing Electric Vehicle fast-charging infrastructure placement across Milan, Italy.
+A Streamlit prototype for exploring potential EV charging locations in Milan. It ranks a grid using two indicators: proximity to mapped retail features and distance from existing mapped charging sites. The weights can be changed in the app.
 
-Built with open geospatial data, vector network calculations, and dynamic **Multi-Criteria Decision Analysis (MCDA)** — the suitability index updates in real-time as you adjust weights.
+[Open the app](https://evspot-milan.streamlit.app/). Streamlit may put it to sleep after inactivity; use its wake-up button if needed.
 
----
+## Method
 
-## 🚀 Live App
-🔗 **https://evspot-milan.streamlit.app/**
+OSMnx retrieves OpenStreetMap charging stations, supermarkets, marketplaces and retail buildings. Point and polygon features are retained, with a representative point for each feature. Distances are straight-line distances in EPSG:32632, not road-network distances or travel times.
 
----
+The 500 m grid covers the bounding box of the retrieved retail features. It is not clipped to Milan's municipal boundary. Each indicator is scaled by its maximum distance in the current grid. The app combines the two scores using normalised slider weights and displays a relative suitability index.
 
-## 🛠️ Tech Stack
+Feature and cell counts depend on the OSM extract. Retail proximity is a demand proxy; distance from another charger is a supply-gap proxy. Neither establishes commercial demand or technical feasibility. OSM charging features do not necessarily identify fast chargers or confirm that they are operating.
 
-| Layer | Tool |
-|---|---|
-| Frontend | `Streamlit` |
-| 3D Map Rendering | `Pydeck` + CartoDB Dark Matter |
-| Geospatial Data | `OSMnx` (OpenStreetMap) |
-| Spatial Computation | `GeoPandas`, `Shapely`, `NumPy` |
-| Coordinate System | EPSG:32632 — WGS 84 / UTM zone 32N |
+## Run locally
 
----
+Use a Python environment with the packages in `requirements.txt`:
 
-## 🧠 Methodology
-
-The study area is divided into **667 analytical grid cells (500m fishnet)**. For each cell centroid, two spatial indicators are computed:
-
-### 1. Proximity to Commercial Demand ($D_{comm}$)
-Queries OSM retail anchors (supermarkets, malls, marketplaces). Shorter distance = higher demand score:
-
-$$\text{Score}_{\text{Demand}} = 1.0 - \left(\frac{D_{comm}}{\text{Max } D_{comm}}\right)$$
-
-### 2. Distance from Existing Charging Stations ($D_{comp}$)
-Indexes 199 active charging stations in Milan. Cells further from existing supply represent underserved areas:
-
-$$\text{Score}_{\text{Gap}} = \frac{D_{comp}}{\text{Max } D_{comp}}$$
-
-### 3. MCDA Suitability Index
-The final **Suitability Index (0–100)** is computed dynamically using user-defined weights via the sidebar sliders:
-
-$$\text{Suitability} = \left[(\text{Score}_{\text{Demand}} \times W_{comm}) + (\text{Score}_{\text{Gap}} \times W_{comp})\right] \times 100$$
-
-High-scoring cells are extruded as 3D pillars on the map, highlighting priority locations.
-
----
-
-## 📌 Context
-
-Built as a portfolio project exploring GeoAI-adjacent methods for urban infrastructure planning — part of ongoing work in Location Intelligence and spatial decision support during my MSc in Geoinformatics Engineering at Politecnico di Milano.
-
----
-
-## 📦 Local Setup
-
-```bash
-git clone https://github.com/hafizsarwary/EVspot.git
-cd EVspot
+```sh
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
----
+The first load needs internet access to OpenStreetMap services. Queries are cached for the running app. The download button exports the current scored grid as GeoJSON. Record the query date and weights when comparing outputs; the export does not replace an archived raw OSM snapshot.
 
-## 📁 Project Structure
-EVspot/
-├── app.py              # Main Streamlit application
-├── requirements.txt
-└── README.md
+## Limitations
 
----
+The model does not include grid capacity, land ownership, installation cost, traffic demand or charger availability. The weighted score is exploratory, without an independent site-selection evaluation. Duplicate OSM representations may remain. A reproducible study needs archived input extracts and a documented study boundary before comparing scores across runs.
 
-## 👤 Author
-
-**Hafizullah Sarwary**  
-MSc Geoinformatics Engineering — Politecnico di Milano  
-[LinkedIn](https://www.linkedin.com/in/hafizullah-sarwary) · [GitHub](https://github.com/hafizsarwary)
+Project maintained by Hafizullah Sarwary. OpenStreetMap data ? OpenStreetMap contributors, under ODbL.

@@ -1,10 +1,6 @@
-streamlit
-geopandas
-osmnx
-leafmap
-numpy
-shapely
-folium
-streamlit-folium
-branca
-pydeck
+streamlit>=1.40,<2
+geopandas>=1.0,<2
+osmnx>=2.0,<3
+numpy>=1.26,<3
+shapely>=2.0,<3
+pydeck>=0.9,<1
